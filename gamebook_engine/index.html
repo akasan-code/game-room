@@ -308,7 +308,7 @@ function appendInlineIllustration(item) {
   button.className = "secondary inline-illustration-toggle";
   const img = document.createElement("img");
   img.src = item.src || "";
-  img.alt = item.alt || item.caption || "シーンの挿絵";
+  img.alt = item.alt || item.caption || "";
   const caption = document.createElement("figcaption");
   caption.textContent = item.caption || "";
 
