@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ゲームブック</title>
+<style>
+:root {
+  --paper: #f5f0e5;
+  --paper-edge: #e5dccb;
+  --ink: #302d28;
+  --muted: #81796d;
+  --line: #d8cfbf;
+  --accent: #74634e;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #d8d3c9;
+  color: var(--ink);
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  display: flex;
+  justify-content: center;
+  padding: 28px 14px;
+}
+.app { width: min(760px, 100%); }
+.topbar {
+  display: flex; justify-content: space-between; align-items: center;
+  color: #686157; font: 12px/1.4 system-ui, sans-serif;
+  letter-spacing: .08em; margin: 0 4px 12px;
+}
+.book {
+  position: relative;
+  min-height: 610px;
+  background: var(--paper);
+  border: 1px solid #c9c0b1;
+  border-radius: 3px 8px 8px 3px;
+  box-shadow: 0 14px 34px rgba(45,39,30,.18), inset 8px 0 14px rgba(100,80,50,.045);
+  padding: 0;
+  overflow: hidden;
+  isolation: isolate;
+  perspective: 1800px;
+}
+.book:before {
+  content:""; position:absolute; z-index:3; left:0; top:0; bottom:0; width:10px;
+  background: linear-gradient(90deg, rgba(95,76,48,.12), rgba(255,255,255,.2));
+  pointer-events:none;
+}
+.page-content {
+  position:relative; z-index:1; min-height:610px;
+  padding: clamp(25px, 6vw, 54px) clamp(22px, 7vw, 66px) 30px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255,255,255,.42), transparent 65%),
+    var(--paper);
+}
+.turn-sheet {
+  position:absolute; z-index:5; inset:0;
+  transform-origin:left center;
+  transform-style:preserve-3d;
+  pointer-events:none;
+  display:none;
+}
+.turn-sheet.active { display:block; animation: realisticTurn var(--turn-duration, 950ms) cubic-bezier(.48,.02,.24,1) forwards; }
+.turn-face {
+  position:absolute; inset:0;
+  overflow:hidden;
+  backface-visibility:hidden;
+  -webkit-backface-visibility:hidden;
+  border-radius:2px 7px 7px 2px;
+}
+.turn-front {
+  background:var(--paper);
+  box-shadow: inset -2px 0 5px rgba(80,65,45,.10);
+}
+.turn-front .page-content {
+  min-height:100%; height:100%;
+  padding: clamp(25px, 6vw, 54px) clamp(22px, 7vw, 66px) 30px;
+}
+.turn-back {
+  transform:rotateY(180deg);
+  background:
+    linear-gradient(90deg, rgba(112,91,61,.17), transparent 12%, rgba(255,255,255,.22) 48%, rgba(80,65,45,.12)),
+    #e9e1d3;
+  box-shadow: inset 10px 0 18px rgba(70,55,35,.12), inset -1px 0 3px rgba(70,55,35,.12);
+}
+.turn-sheet:after {
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(90deg, transparent 55%, rgba(35,27,18,.22) 100%);
+  opacity:0; pointer-events:none;
+}
+.turn-sheet.active:after { animation: pageShadow var(--turn-duration, 1600ms) ease-in-out forwards; }
+@keyframes realisticTurn {
+  0% { transform:rotateY(0deg); filter:brightness(1); }
+  28% { filter:brightness(.94); }
+  50% { filter:brightness(.82); }
+  72% { filter:brightness(.94); }
+  100% { transform:rotateY(-180deg); filter:brightness(1); }
+}
+@keyframes pageShadow {
+  0%,100% { opacity:0; }
+  35%,65% { opacity:.9; }
+}
+.page-heading { text-align:center; margin-bottom: 30px; }
+.page-heading .eyebrow {
+  font: 11px system-ui, sans-serif; color: var(--muted);
+  letter-spacing: .16em; margin-bottom: 13px;
+}
+h1 { font-size: clamp(21px, 4vw, 27px); font-weight: 500; margin: 0; letter-spacing: .12em; }
+.rule { height:1px; background:var(--line); margin: 22px 0 27px; }
+.story-text {
+  font-size: clamp(15px, 2.5vw, 17px);
+  line-height: 2.15;
+  letter-spacing: .025em;
+  min-height: 240px;
+  white-space: pre-wrap;
+}
+.story-line { margin: 0 0 12px; }
+.controls {
+  border-top: 1px solid var(--line); margin-top: 28px; padding-top: 20px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+button {
+  font: inherit; cursor:pointer; color:var(--ink);
+  background: transparent; border:1px solid #bdb3a2;
+  border-radius: 3px; padding: 12px 15px; text-align:left;
+  transition: background .15s, border-color .15s, transform .1s;
+}
+button:hover { background: rgba(130,110,80,.08); border-color:#8e806b; }
+button:active { transform: translateY(1px); }
+button:disabled { opacity:.45; cursor:default; }
+.choice-button:before { content:""; display:inline-block; width:18px; color:var(--muted); }
+.primary {
+  background:#e9e1d3; border-color:#aa9b84; text-align:center;
+}
+.secondary {
+  border:0; padding:7px 2px; color:#746957; font-size:13px; text-align:center;
+}
+.illustration-wrap { margin: 18px 0 4px; }
+.illustration {
+  display:none; width:100%; max-height:360px; object-fit:contain;
+  background:#e8e1d5; border:1px solid var(--line); padding:8px;
+}
+.illustration.visible { display:block; }
+.page-footer {
+  display:flex; justify-content:space-between; align-items:center;
+  color:var(--muted); font:11px system-ui,sans-serif; margin-top:25px;
+}
+.status { font:12px system-ui,sans-serif; color:var(--muted); text-align:center; min-height:18px; }
+.dice-result { text-align:center; font-size:20px; padding:12px; }
+.modal {
+  position:fixed; inset:0; background:rgba(20,18,15,.78); display:none;
+  align-items:center; justify-content:center; padding:20px; z-index:10;
+}
+.modal.open { display:flex; }
+.modal img { max-width:min(900px, 95vw); max-height:85vh; object-fit:contain; }
+.modal-close {
+  position:absolute; top:18px; right:18px; color:white; border-color:rgba(255,255,255,.5);
+}
+@media (max-width:520px) {
+  body { padding:12px 8px; }
+  .book { min-height: calc(100vh - 70px); }
+  .page-content { min-height: calc(100vh - 70px); padding-top:34px; }
+  .story-text { min-height:220px; }
+}
+</style>
+</head>
+<body>
+<main class="app">
+  <div class="topbar"><span id="bookTitle">GAME BOOK</span><span id="progress">PAGE 01</span></div>
+  <section class="book" id="book">
+    <div class="page-content" id="pageContent">
+    <header class="page-heading">
+      <div class="eyebrow" id="sceneLabel">SCENE 01</div>
+      <h1 id="sceneTitle">読み込み中</h1>
+    </header>
+    <div class="rule"></div>
+    <article class="story-text" id="storyText" aria-live="polite"></article>
+    <div class="illustration-wrap" id="illustrationWrap" hidden>
+      <button class="secondary" id="illustrationToggle">挿絵を表示する</button>
+      <img class="illustration" id="illustration" alt="シーンの挿絵">
+    </div>
+    <div class="controls" id="controls"></div>
+    <div class="status" id="status"></div>
+    <footer class="page-footer"><span>STORY</span><span id="pageNumber">01</span></footer>
+    </div>
+    <div class="turn-sheet" id="turnSheet" aria-hidden="true">
+      <div class="turn-face turn-front" id="turnFront"></div>
+      <div class="turn-face turn-back"></div>
+    </div>
+  </section>
+</main>
+<div class="modal" id="imageModal" role="dialog" aria-modal="true">
+  <button class="modal-close" id="modalClose">閉じる</button>
+  <img id="modalImage" alt="挿絵">
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+let story = null;
+let currentSceneId = null;
+let typingTimer = null;
+let fullText = [];
+let lineIndex = 0;
+let charIndex = 0;
+let isTyping = false;
+let typeSpeed = 32;
+let pageTurnDuration = 950;
+let isTurning = false;
+
+async function init() {
+  try {
+    const response = await fetch("story.json");
+    if (!response.ok) throw new Error("story.json を読み込めません");
+    story = await response.json();
+    typeSpeed = story.settings?.typingSpeed ?? 32;
+    pageTurnDuration = story.settings?.pageTurnDuration ?? 950;
+    $("bookTitle").textContent = story.title || "GAME BOOK";
+    showScene(story.start, false);
+  } catch (error) {
+    $("sceneTitle").textContent = "読み込みエラー";
+    $("storyText").textContent = error.message + "\n\nindex.html と story.json を同じフォルダに置き、ローカルサーバーまたはGitHub Pagesで開いてください。";
+  }
+}
+
+function showScene(sceneId, animate = true) {
+  const scene = story.scenes[sceneId];
+  if (!scene) {
+    $("sceneTitle").textContent = "シーンが見つかりません";
+    $("storyText").textContent = `指定されたシーン ${sceneId} が story.json にありません。`;
+    $("controls").innerHTML = "";
+    return;
+  }
+  currentSceneId = sceneId;
+  $("sceneLabel").textContent = sceneId.toUpperCase();
+  $("sceneTitle").textContent = scene.title || "";
+  $("progress").textContent = "PAGE " + (scene.page || "--");
+  $("pageNumber").textContent = scene.page || "--";
+  $("storyText").innerHTML = "";
+  $("controls").innerHTML = "";
+  $("status").textContent = "";
+  $("illustrationWrap").hidden = !scene.illustration;
+  $("illustration").classList.remove("visible");
+  $("illustrationToggle").textContent = "挿絵を表示する";
+  if (scene.illustration) {
+    $("illustration").src = scene.illustration;
+    $("illustration").onclick = () => openImage(scene.illustration);
+    $("illustrationToggle").onclick = toggleIllustration;
+  }
+  fullText = Array.isArray(scene.text) ? scene.text : [scene.text || ""];
+  lineIndex = 0; charIndex = 0; isTyping = true;
+  typeNext();
+}
+
+function typeNext() {
+  if (!isTyping) return;
+  if (lineIndex >= fullText.length) {
+    finishTyping();
+    return;
+  }
+  const line = fullText[lineIndex];
+  let paragraph = $("storyText").lastElementChild;
+  if (!paragraph || charIndex === 0) {
+    paragraph = document.createElement("p");
+    paragraph.className = "story-line";
+    $("storyText").appendChild(paragraph);
+  }
+  paragraph.textContent = line.slice(0, charIndex + 1);
+  charIndex++;
+  if (charIndex >= line.length) {
+    lineIndex++; charIndex = 0;
+    typingTimer = setTimeout(typeNext, typeSpeed * 5);
+  } else {
+    typingTimer = setTimeout(typeNext, typeSpeed);
+  }
+}
+
+function finishTyping() {
+  isTyping = false;
+  clearTimeout(typingTimer);
+  $("status").textContent = "";
+  renderActions();
+}
+
+function showAllText() {
+  if (!isTyping) return;
+  clearTimeout(typingTimer);
+  isTyping = false;
+  $("storyText").innerHTML = "";
+  fullText.forEach(line => {
+    const p = document.createElement("p");
+    p.className = "story-line";
+    p.textContent = line;
+    $("storyText").appendChild(p);
+  });
+  renderActions();
+}
+
+function renderActions() {
+  const scene = story.scenes[currentSceneId];
+  const controls = $("controls");
+  controls.innerHTML = "";
+  if (scene.ending) {
+    addButton("最初から読む", () => showScene(story.start), "primary");
+    return;
+  }
+  if (scene.choices?.length) {
+    scene.choices.forEach((choice, index) => {
+      const btn = addButton(choice.text, () => {
+        if (choice.action?.type === "dice") runDiceAction(choice.action);
+        else if (choice.next) goNext(choice.next);
+      }, "choice-button");
+      btn.prepend(document.createTextNode((index + 1) + ". "));
+    });
+  } else if (scene.action?.type === "dice") {
+    addButton("ダイスを振る", () => runDiceAction(scene.action), "primary");
+  } else if (scene.next) {
+    addButton("次のページへ", () => goNext(scene.next), "primary");
+  }
+  if (isTyping === false) {
+    const skip = document.createElement("button");
+    skip.className = "secondary";
+    skip.textContent = "本文をもう一度表示";
+    skip.onclick = () => showScene(currentSceneId);
+    controls.appendChild(skip);
+  }
+}
+
+function addButton(label, handler, className = "") {
+  const button = document.createElement("button");
+  button.textContent = label;
+  if (className) button.className = className;
+  button.onclick = handler;
+  $("controls").appendChild(button);
+  return button;
+}
+
+function goNext(sceneId) {
+  if (isTurning || !story.scenes[sceneId]) return;
+  isTurning = true;
+  const sheet = $("turnSheet");
+  const front = $("turnFront");
+  // 現在のページを複製して、めくる紙の表面にする
+  front.innerHTML = "";
+  const snapshot = $("pageContent").cloneNode(true);
+  snapshot.removeAttribute("id");
+  snapshot.querySelectorAll("[id]").forEach(el => el.removeAttribute("id"));
+  snapshot.querySelectorAll("button").forEach(btn => btn.remove());
+  snapshot.querySelectorAll(".illustration").forEach(img => img.classList.remove("visible"));
+  front.appendChild(snapshot);
+
+  // 下のページを先に切り替え、めくった紙の裏から見せる
+  showScene(sceneId, false);
+  sheet.style.setProperty("--turn-duration", pageTurnDuration + "ms");
+  sheet.classList.remove("active");
+  void sheet.offsetWidth;
+  sheet.classList.add("active");
+  setTimeout(() => {
+    sheet.classList.remove("active");
+    front.innerHTML = "";
+    isTurning = false;
+  }, pageTurnDuration);
+}
+
+function runDiceAction(action) {
+  const count = action.dice || 1;
+  const sides = action.sides || 6;
+  const rolls = Array.from({length: count}, () => Math.floor(Math.random() * sides) + 1);
+  const total = rolls.reduce((a,b) => a+b, 0);
+  const success = evaluateCondition(total, action.success?.condition || ">= 4");
+  $("controls").innerHTML = "";
+  const result = document.createElement("div");
+  result.className = "dice-result";
+  result.textContent = `🎲 ${rolls.join(" + ")} = ${total}`;
+  $("controls").appendChild(result);
+  const branch = success ? action.success : action.failure;
+  const label = success ? (action.success?.label || "成功") : (action.failure?.label || "失敗");
+  const note = document.createElement("div");
+  note.className = "status";
+  note.textContent = label;
+  $("controls").appendChild(note);
+  if (branch?.next) addButton("次へ", () => goNext(branch.next), "primary");
+}
+
+function evaluateCondition(value, condition) {
+  const match = String(condition).match(/^(>=|<=|>|<|==|!=)\s*(-?\d+(?:\.\d+)?)$/);
+  if (!match) return false;
+  const target = Number(match[2]);
+  switch (match[1]) {
+    case ">=": return value >= target;
+    case "<=": return value <= target;
+    case ">": return value > target;
+    case "<": return value < target;
+    case "==": return value === target;
+    case "!=": return value !== target;
+  }
+}
+
+function toggleIllustration() {
+  const img = $("illustration");
+  img.classList.toggle("visible");
+  $("illustrationToggle").textContent = img.classList.contains("visible") ? "挿絵を隠す" : "挿絵を表示する";
+}
+function openImage(src) {
+  $("modalImage").src = src;
+  $("imageModal").classList.add("open");
+}
+$("modalClose").onclick = () => $("imageModal").classList.remove("open");
+$("imageModal").onclick = (e) => { if (e.target === $("imageModal")) $("imageModal").classList.remove("open"); };
+$("storyText").addEventListener("click", showAllText);
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") $("imageModal").classList.remove("open");
+  if (e.key === " " && isTyping) { e.preventDefault(); showAllText(); }
+});
+init();
+</script>
+</body>
+</html>
