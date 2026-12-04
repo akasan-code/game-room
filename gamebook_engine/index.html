@@ -142,6 +142,19 @@ button:disabled { opacity:.45; cursor:default; }
   background:#e8e1d5; border:1px solid var(--line); padding:8px;
 }
 .illustration.visible { display:block; }
+.inline-illustration { margin: 20px 0 22px; }
+.inline-illustration-toggle { display:block; width:100%; text-align:center; }
+.inline-illustration img {
+  display:none; width:100%; max-height:420px; object-fit:contain;
+  margin-top:12px; background:#e8e1d5; border:1px solid var(--line); padding:8px;
+  cursor:zoom-in;
+}
+.inline-illustration img.visible { display:block; }
+.inline-illustration figcaption {
+  display:none; color:var(--muted); font:12px/1.6 system-ui,sans-serif;
+  text-align:center; margin-top:7px;
+}
+.inline-illustration img.visible + figcaption { display:block; }
 .page-footer {
   display:flex; justify-content:space-between; align-items:center;
   color:var(--muted); font:11px system-ui,sans-serif; margin-top:25px;
@@ -246,7 +259,10 @@ function showScene(sceneId, animate = true) {
     $("illustration").onclick = () => openImage(scene.illustration);
     $("illustrationToggle").onclick = toggleIllustration;
   }
-  fullText = Array.isArray(scene.text) ? scene.text : [scene.text || ""];
+  // 文字列形式（従来）と、text / illustration オブジェクト形式の両方に対応
+  fullText = (Array.isArray(scene.text) ? scene.text : [scene.text || ""]).map(item =>
+    typeof item === "string" ? { type: "text", content: item } : item
+  );
   lineIndex = 0; charIndex = 0; isTyping = true;
   typeNext();
 }
@@ -257,9 +273,19 @@ function typeNext() {
     finishTyping();
     return;
   }
-  const line = fullText[lineIndex];
+
+  const item = fullText[lineIndex];
+  if (item && item.type === "illustration") {
+    appendInlineIllustration(item);
+    lineIndex++;
+    charIndex = 0;
+    typingTimer = setTimeout(typeNext, typeSpeed * 5);
+    return;
+  }
+
+  const line = item?.content ?? "";
   let paragraph = $("storyText").lastElementChild;
-  if (!paragraph || charIndex === 0) {
+  if (!paragraph || charIndex === 0 || !paragraph.classList.contains("story-line")) {
     paragraph = document.createElement("p");
     paragraph.className = "story-line";
     $("storyText").appendChild(paragraph);
@@ -274,6 +300,37 @@ function typeNext() {
   }
 }
 
+function appendInlineIllustration(item) {
+  const figure = document.createElement("figure");
+  figure.className = "inline-illustration";
+
+  const button = document.createElement("button");
+  button.className = "secondary inline-illustration-toggle";
+  const img = document.createElement("img");
+  img.src = item.src || "";
+  img.alt = item.alt || item.caption || "シーンの挿絵";
+  const caption = document.createElement("figcaption");
+  caption.textContent = item.caption || "";
+
+  const initiallyVisible = item.display === "show";
+  if (initiallyVisible) img.classList.add("visible");
+  button.textContent = initiallyVisible ? "挿絵を隠す" : "挿絵を見る";
+
+  button.addEventListener("click", event => {
+    event.stopPropagation();
+    img.classList.toggle("visible");
+    button.textContent = img.classList.contains("visible") ? "挿絵を隠す" : "挿絵を見る";
+  });
+  img.addEventListener("click", event => {
+    event.stopPropagation();
+    openImage(item.src);
+  });
+
+  figure.append(button, img);
+  if (item.caption) figure.appendChild(caption);
+  $("storyText").appendChild(figure);
+}
+
 function finishTyping() {
   isTyping = false;
   clearTimeout(typingTimer);
@@ -286,11 +343,15 @@ function showAllText() {
   clearTimeout(typingTimer);
   isTyping = false;
   $("storyText").innerHTML = "";
-  fullText.forEach(line => {
-    const p = document.createElement("p");
-    p.className = "story-line";
-    p.textContent = line;
-    $("storyText").appendChild(p);
+  fullText.forEach(item => {
+    if (item && item.type === "illustration") {
+      appendInlineIllustration(item);
+    } else {
+      const p = document.createElement("p");
+      p.className = "story-line";
+      p.textContent = item?.content ?? "";
+      $("storyText").appendChild(p);
+    }
   });
   renderActions();
 }
@@ -406,7 +467,11 @@ function openImage(src) {
 }
 $("modalClose").onclick = () => $("imageModal").classList.remove("open");
 $("imageModal").onclick = (e) => { if (e.target === $("imageModal")) $("imageModal").classList.remove("open"); };
-$("storyText").addEventListener("click", showAllText);
+$("storyText").addEventListener("click", event => {
+  // 挿絵の操作は本文の一括表示として扱わない
+  if (event.target.closest("button, img")) return;
+  showAllText();
+});
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") $("imageModal").classList.remove("open");
   if (e.key === " " && isTyping) { e.preventDefault(); showAllText(); }
